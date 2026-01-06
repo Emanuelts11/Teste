@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Boliche do meu amorzinho 🎳</title>
+
+<style>
+  body {
+    margin: 0;
+    background: #111;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: Arial, sans-serif;
+    color: white;
+  }
+
+  canvas {
+    background: #d2a679;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+
+  #restartBtn {
+    position: absolute;
+    bottom: 80px;
+    padding: 12px 22px;
+    font-size: 18px;
+    border: none;
+    border-radius: 10px;
+    background: #ff4d6d;
+    color: white;
+    display: none;
+    cursor: pointer;
+  }
+
+  #restartBtn:hover {
+    background: #ff2f55;
+  }
+</style>
+</head>
+
+<body>
+
+<canvas id="c" width="360" height="640"></canvas>
+<button id="restartBtn">Jogar novamente 🎳❤️</button>
+
+<script>
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const restartBtn = document.getElementById("restartBtn");
+
+// ---------------- BOLA ----------------
+let ball = {
+  x: 180,
+  y: 520,
+  r: 12,
+  vx: 0,
+  vy: -7,
+  moving: false
+};
+
+// ---------------- ESTADO ----------------
+let pins = [];
+let gameFrozen = false;
+
+// ---------------- MESSAGE MANAGER ----------------
+let messageBox = {
+  text: "",
+  timer: 0,
+  duration: 0,
+  alpha: 0,
+  active: false
+};
+
+function showMessage(text, duration) {
+  messageBox.text = text;
+  messageBox.duration = duration;
+  messageBox.timer = 0;
+  messageBox.alpha = 0;
+  messageBox.active = true;
+}
+
+// ---------------- PINOS (4-3-2-1 CORRETO) ----------------
+function createPins() {
+  pins = [];
+  const startX = 180;
+  const startY = 110; // topo da formação
+  const spacing = 22;
+
+  // 4, 3, 2, 1 (topo → base, como no seu jogo)
+  for (let row = 0; row < 4; row++) {
+    const pinsInRow = 4 - row; // 4,3,2,1
+    for (let col = 0; col < pinsInRow; col++) {
+      pins.push({
+        x: startX - (pinsInRow - 1) * spacing / 2 + col * spacing,
+        y: startY + row * spacing,
+        hit: false
+      });
+    }
+  }
+}
+
+createPins();
+
+// --------- POCKET (ALINHADO AO CENTRO REAL) ---------
+const pocket = {
+  x: 180,
+  y: 155,
+  radius: 16
+};
+
+// ---------------- INPUT ----------------
+canvas.onclick = () => {
+  if (!ball.moving && !gameFrozen) {
+    ball.moving = true;
+    ball.x = 160;
+    ball.y = 520;
+    ball.vx = (Math.random() - 0.5) * 4;
+  }
+};
+
+restartBtn.onclick = () => {
+  restartBtn.style.display = "none";
+  gameFrozen = false;
+  messageBox.active = false;
+  createPins();
+};
+
+// ---------------- UPDATE ----------------
+function update() {
+  if (ball.moving && !gameFrozen) {
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    // 🎯 STRIKE GARANTIDO NO CENTRO
+    const dx = ball.x - pocket.x;
+    const dy = ball.y - pocket.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    if (dist < pocket.radius) {
+      pins.forEach(p => p.hit = true);
+      endTurn(true);
+      return;
+    }
+
+    // colisão normal
+    pins.forEach(pin => {
+      if (!pin.hit) {
+        const dx = ball.x - pin.x;
+        const dy = ball.y - pin.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < ball.r + 6 && Math.random() > 0.35) {
+          pin.hit = true;
+        }
+      }
+    });
+
+    if (ball.y < 80 || ball.x < 120 || ball.x > 240) {
+      endTurn(false);
+    }
+  }
+
+  // --------- UPDATE MENSAGEM ---------
+  if (messageBox.active) {
+    messageBox.timer++;
+
+    if (messageBox.timer < 30) messageBox.alpha += 0.04;
+    else if (messageBox.timer > messageBox.duration - 30) messageBox.alpha -= 0.04;
+
+    messageBox.alpha = Math.max(0, Math.min(1, messageBox.alpha));
+  }
+}
+
+function endTurn(strike) {
+  ball.moving = false;
+  ball.x = 180;
+  ball.y = 520;
+  ball.vx = 0;
+
+  if (strike) {
+    gameFrozen = true;
+    showMessage("Amo muito ocê ❤", 999999);
+    restartBtn.style.display = "block";
+  } else {
+    const fallen = pins.filter(p => p.hit).length;
+
+    if (fallen === 0) {
+      showMessage("VIIIIIISH, óculooos 🙂", 240);
+    } else {
+      showMessage(`Ficou braba, derrubou ${fallen} pinos`, 300);
+    }
+
+    setTimeout(createPins, 1400);
+  }
+}
+
+// ---------------- DRAW ----------------
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // pista
+  ctx.fillStyle = "#b38655";
+  ctx.fillRect(120, 0, 120, 640);
+
+  // bola
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+  ctx.fillStyle = "#222";
+  ctx.fill();
+
+  // pinos
+  pins.forEach(pin => {
+    if (!pin.hit) {
+      ctx.beginPath();
+      ctx.arc(pin.x, pin.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = "white";
+      ctx.fill();
+    }
+  });
+
+  // texto base
+  ctx.textAlign = "center";
+  ctx.fillStyle = "white";
+  ctx.font = "18px Arial";
+  ctx.fillText("Taca-lhe pau, mobem!! 🎳", 180, 600);
+
+  // mensagem
+  if (messageBox.active) {
+    ctx.globalAlpha = messageBox.alpha;
+    ctx.font = "26px Arial";
+    ctx.fillText(messageBox.text, 180, 300);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---------------- LOOP ----------------
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
